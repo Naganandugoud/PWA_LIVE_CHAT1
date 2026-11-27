@@ -1,0 +1,219 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PWA LIVE CHAT</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+ min-height:100vh;display:flex;justify-content:center;
+ align-items:center;font-family:Arial,sans-serif;
+ background:linear-gradient(135deg,#090919,#171333,#090919);
+ color:white;padding:20px
+}
+.container{
+ width:100%;max-width:420px;padding:35px 28px;
+ background:rgba(255,255,255,.06);
+ border:1px solid rgba(255,255,255,.12);
+ border-radius:22px;
+ box-shadow:0 15px 50px rgba(0,0,0,.5)
+}
+.logo{text-align:center;font-size:38px;margin-bottom:12px}
+h1{text-align:center;font-size:25px;color:#d8b4fe}
+.subtitle{text-align:center;color:#aaa5bd;margin:10px 0 28px;font-size:14px}
+.tabs{display:flex;gap:10px;margin-bottom:25px}
+.tabs button{
+ width:50%;padding:12px;border:0;border-radius:10px;
+ background:#29243f;color:white;font-size:15px
+}
+.tabs button.active{background:#8b5cf6}
+label{display:block;margin:15px 0 8px;color:#ddd6fe;font-size:14px}
+input{
+ width:100%;padding:14px;border:1px solid #39334f;
+ border-radius:10px;background:#151326;color:white;
+ font-size:16px;outline:none
+}
+input:focus{border-color:#a78bfa}
+.phone-box{display:flex;gap:8px}
+.country{
+ width:85px;padding:14px 8px;background:#29243f;
+ border-radius:10px;text-align:center
+}
+button.main-btn{
+ width:100%;padding:14px;margin-top:22px;border:0;
+ border-radius:10px;
+ background:linear-gradient(90deg,#7c3aed,#a855f7);
+ color:white;font-size:16px;font-weight:bold
+}
+.message{text-align:center;margin-top:18px;color:#c4b5fd;font-size:13px}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="logo">👑</div>
+<h1>PWA LIVE CHAT</h1>
+<p class="subtitle" id="subtitle">Welcome! Login to continue.</p>
+
+<div class="tabs">
+<button class="active" id="loginTab" onclick="changeMode('login')">Login</button>
+<button id="signupTab" onclick="changeMode('signup')">Create Account</button>
+</div>
+
+<form id="authForm">
+
+<div id="nameField" class="hidden">
+<label>Your Name</label>
+<input type="text" id="name" placeholder="Enter your name">
+</div>
+
+<label>Mobile Number</label>
+<div class="phone-box">
+<div class="country">🇮🇳 +91</div>
+<input type="tel" id="phone" placeholder="10 digit number"
+maxlength="10" inputmode="numeric" required>
+</div>
+
+<div id="otpField" class="hidden">
+<label>Enter OTP</label>
+<input type="text" id="otp" placeholder="6 digit OTP"
+maxlength="6" inputmode="numeric">
+</div>
+
+<button class="main-btn" id="sendBtn" type="submit">
+Send OTP
+</button>
+
+<button class="main-btn hidden" id="verifyBtn" type="button"
+onclick="verifyOTP()">
+Verify OTP
+</button>
+
+</form>
+
+<p class="message" id="message"></p>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+
+<script>
+const client = window.supabase.createClient(
+  window.CODEHUB_CONFIG.SUPABASE_URL,
+  window.CODEHUB_CONFIG.SUPABASE_ANON_KEY
+);
+
+let mode = "login";
+let currentPhone = "";
+
+const $ = id => document.getElementById(id);
+
+function changeMode(value) {
+  mode = value;
+
+  $("nameField").classList.toggle("hidden", mode !== "signup");
+  $("name").required = mode === "signup";
+
+  $("loginTab").classList.toggle("active", mode === "login");
+  $("signupTab").classList.toggle("active", mode === "signup");
+
+  $("subtitle").textContent = mode === "login"
+    ? "Welcome back! Login with your mobile number."
+    : "Create your account and join the community.";
+
+  $("message").textContent = "";
+  $("otpField").classList.add("hidden");
+  $("verifyBtn").classList.add("hidden");
+  $("sendBtn").classList.remove("hidden");
+  $("phone").disabled = false;
+}
+
+$("authForm").addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const digits = $("phone").value.trim();
+
+  if (!/^[6-9]\d{9}$/.test(digits)) {
+    $("message").textContent = "Enter a valid Indian mobile number.";
+    return;
+  }
+
+  if (mode === "signup" && !$("name").value.trim()) {
+    $("message").textContent = "Please enter your name.";
+    return;
+  }
+
+  currentPhone = "+91" + digits;
+
+  $("sendBtn").disabled = true;
+  $("message").textContent = "Sending OTP...";
+
+  try {
+    const { error } = await client.auth.signInWithOtp({
+      phone: currentPhone,
+      options: {
+        shouldCreateUser: mode === "signup",
+        data: mode === "signup"
+          ? { full_name: $("name").value.trim() }
+          : undefined
+      }
+    });
+
+    if (error) throw error;
+
+    $("otpField").classList.remove("hidden");
+    $("verifyBtn").classList.remove("hidden");
+    $("sendBtn").classList.add("hidden");
+    $("phone").disabled = true;
+
+    $("message").textContent = "OTP sent! Please check your SMS.";
+
+  } catch (error) {
+    $("message").textContent = error.message;
+    $("sendBtn").disabled = false;
+  }
+});
+
+async function verifyOTP() {
+  const token = $("otp").value.trim();
+
+  if (!/^\d{6}$/.test(token)) {
+    $("message").textContent = "Enter the 6 digit OTP.";
+    return;
+  }
+
+  $("verifyBtn").disabled = true;
+  $("message").textContent = "Verifying OTP...";
+
+  try {
+    const { data, error } = await client.auth.verifyOtp({
+      phone: currentPhone,
+      token: token,
+      type: "sms"
+    });
+
+    if (error) throw error;
+
+    $("message").textContent = "Login successful! Welcome to PWA LIVE CHAT.";
+
+    console.log("Authenticated user:", data.user);
+
+    // Next step: Open PWA LIVE CHAT home screen.
+
+  } catch (error) {
+    $("message").textContent = error.message;
+  } finally {
+    $("verifyBtn").disabled = false;
+  }
+}
+</script>
+
+</body>
+</html>
